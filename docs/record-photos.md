@@ -10,7 +10,7 @@
 
 ## 服务器准备
 
-1. 先在测试环境备份数据库。已有 001 和 002 的 MySQL 8 数据库执行一次 `database/schema/003_record_feedback_photo.sql`。通过新版 `db-init` 新建的空库已具备这些字段。
+1. 备份 MySQL 数据库。对于已具备 `corrected_label` 字段的数据库，仅执行 `database/schema/004_record_photo.sql`。停留在 002 的数据库先执行 `003_human_other_label.sql`，再执行 004。通过新版 `db-init` 新建的空库已具备这些字段。
 2. 在后端虚拟环境安装 `backend/requirements.txt` 和 `backend/requirements-photos.txt`。用于照片功能的服务账户只需访问目标 R2 桶。
 3. 配置服务器环境变量 `R2_ACCOUNT_ID`、`R2_BUCKET`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` 及已有的 `API_TOKEN`。使用私有桶，照片路径前缀为 `record-photos/`。组内口令持有者可查看已共享记录的照片。使用已绑定公共域名的图床时，请另选私有桶以保持上述访问范围。
 4. 更新后端与网页，再安装开发 APK。手机和网页使用同一套服务和访问口令。浏览器与网站同源通信，无需配置桶的浏览器 CORS。

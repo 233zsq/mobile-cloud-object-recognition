@@ -11,11 +11,15 @@ def test_scope_feedback_search_and_revisions(database_app, upload):
     feedback = {"outside_scope": True, "revision": 1, "corrected_at": upload["captured_at"]}
     assert client.patch(url, json=feedback).json["record"]["outside_scope"]
     assert client.patch(url, json=feedback).json["updated"] is False
+    legacy = {"corrected_label": "other", "revision": 1, "corrected_at": upload["captured_at"]}
+    assert client.patch(url, json=legacy).json["updated"] is False
     query = {"record_id": key[:8].upper()}
     assert client.get("/api/records", query_string=query).json["records"][0]["predicted_id"] == 0
     stats = client.get("/api/stats", query_string=query).json
     assert stats["outside_scope_count"] == 1
+    assert stats["other_count"] == 1
     assert sum(c["effective_count"] for c in stats["categories"]) == 0
+    assert client.get("/api/records", query_string={"category_id": "other", "category_basis": "effective"}).json["total"] == 1
     correction = dict(corrected_id=2, revision=2, corrected_at=upload["captured_at"])
     assert not client.patch(url, json=correction).json["record"]["outside_scope"]
     assert client.patch(url, json=feedback).status_code == 409

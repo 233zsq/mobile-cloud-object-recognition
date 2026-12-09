@@ -33,13 +33,14 @@ def render_mysql_schema():
             continue  # Added by migration 002; keep the original 001 snapshot immutable.
         statement = CreateTable(table)
         if table.name == "inference_record":
-            # The CLI exports the immutable 001 baseline. Migration 003 adds these
-            # columns and replaces the original correction-state constraint.
+            # Reproduce the original 001 snapshot before migrations 003 and 004.
             statement.columns = [item for item in statement.columns
-                                 if item.element.name not in {"outside_scope", "photo_sha256"}]
+                                 if item.element.name not in {"corrected_label", "photo_sha256"}]
         ddl = str(statement.compile(dialect=dialect)).strip()
         if table.name == "inference_record":
-            ddl = re.sub(r"CONSTRAINT ck_record_feedback_state CHECK [^\n]+",
+            ddl = "\n".join(line for line in ddl.splitlines()
+                            if "CONSTRAINT ck_record_correction_label CHECK" not in line)
+            ddl = re.sub(r"CONSTRAINT ck_record_correction_state CHECK [^\n]+",
                          "CONSTRAINT ck_record_correction_state CHECK "
                          "((corrected_id IS NULL AND corrected_at IS NULL AND revision = 0) OR "
                          "(corrected_id IS NOT NULL AND corrected_at IS NOT NULL AND revision > 0))", ddl)

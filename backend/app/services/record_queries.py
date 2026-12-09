@@ -42,15 +42,19 @@ def correct_label(record_id, body):
     if not re.fullmatch(UUID_PATTERN, record_id):
         invalid("record_id必须为带连字符的UUID。", code)
     record_id = str(UUID(record_id))
-    if not isinstance(body, dict) or set(body) - {"outside_scope", "corrected_id"} != {"revision", "corrected_at"}:
-        invalid("纠错必须提供 revision 和 corrected_at，并可提交 corrected_id 与 outside_scope。", code)
+    if not isinstance(body, dict) or set(body) - {"outside_scope", "corrected_id", "corrected_label"} != {"revision", "corrected_at"}:
+        invalid("纠错必须提供 revision、corrected_at 和人工标签。", code)
     # JSON numbers stay strict, unlike numeric query parameters.
-    outside = body.get("outside_scope", False)
+    if "corrected_label" in body and (body["corrected_label"] != "other" or
+                                     "outside_scope" in body or "corrected_id" in body):
+        invalid("corrected_label 仅支持单独提交 other。", code)
+    outside = body.get("outside_scope", body.get("corrected_label") == "other")
     if type(outside) is not bool or (outside and body.get("corrected_id") is not None):
         invalid("范围外反馈的 corrected_id 必须为空。", code)
     if (not outside and type(body.get("corrected_id")) is not int) or type(body["revision"]) is not int:
         invalid("corrected_id和revision必须为JSON整数。", code)
     category_id = None if outside else integer(body["corrected_id"], "corrected_id", 0, 9, code)
+    corrected_label = "other" if outside else None
     revision = integer(body["revision"], "revision", 1, 2**63 - 1, code)
     corrected_at = timestamp(body["corrected_at"], "corrected_at", code)
     record = db.session.get(Record, record_id)
@@ -61,7 +65,7 @@ def correct_label(record_id, body):
     # The comparison runs inside UPDATE, not as a read-then-write check.
     changed = db.session.execute(
         update(Record).where(Record.record_id == record_id, Record.revision < revision)
-        .values(outside_scope=outside, corrected_id=category_id, corrected_at=corrected_at, revision=revision),
+        .values(corrected_label=corrected_label, corrected_id=category_id, corrected_at=corrected_at, revision=revision),
         execution_options={"synchronize_session": False},
     ).rowcount
     if changed:
@@ -72,7 +76,7 @@ def correct_label(record_id, body):
     record = db.session.get(Record, record_id)
     if record is None:
         raise ApiError("RECORD_NOT_FOUND", "记录不存在。", 404)
-    if not changed and (record.outside_scope != outside or record.revision != revision or record.corrected_id != category_id
+    if not changed and (record.corrected_label != corrected_label or record.revision != revision or record.corrected_id != category_id
                         or record.corrected_at != corrected_at):
         raise ApiError("REVISION_CONFLICT", "服务端已有该修订号的不同内容或更新修订，原标签未被覆盖。", 409)
     return {"updated": bool(changed), "record": serialize_record(record)}
@@ -89,7 +93,7 @@ def unique_args(args, allowed):
 
 
 def effective_category():
-    return case((Record.outside_scope.is_(True), None), else_=func.coalesce(Record.corrected_id, Record.predicted_id))
+    return case((Record.corrected_label == "other", None), else_=func.coalesce(Record.corrected_id, Record.predicted_id))
 
 
 def parse_filters(args, *, pagination=False):
@@ -122,10 +126,16 @@ def parse_filters(args, *, pagination=False):
         invalid("category_basis必须为predicted或effective。")
     normalized["category_basis"] = basis
     if "category_id" in values:
-        category_id = integer(values["category_id"], "category_id", 0, 9)
+        category_id = values["category_id"]
+        if category_id == "other":
+            if basis != "effective":
+                invalid("其他是人工标签，只能按 category_basis=effective 筛选。")
+            conditions.append(Record.corrected_label == "other")
+        else:
+            category_id = integer(category_id, "category_id", 0, 9)
+            column = Record.predicted_id if basis == "predicted" else effective_category()
+            conditions.append(column == category_id)
         normalized["category_id"] = category_id
-        column = Record.predicted_id if basis == "predicted" else effective_category()
-        conditions.append(column == category_id)
     if "record_id" in values:
         key = values["record_id"].lower()
         if re.fullmatch(r"[a-f0-9]{8}", key):
@@ -175,7 +185,7 @@ def statistics(args):
         func.sum(case((Record.confidence < ModelVersion.low_confidence_threshold, 1), else_=0)),
         func.sum(case((Record.inference_source == "device", 1), else_=0)),
         func.sum(case((Record.inference_source == "cloud", 1), else_=0)),
-        func.sum(case((Record.outside_scope.is_(True), 1), else_=0)),
+        func.sum(case((Record.corrected_label == "other", 1), else_=0)),
         func.avg(Record.latency_ms), func.min(Record.latency_ms), func.max(Record.latency_ms),
     ).select_from(Record).join(ModelVersion, Record.model_version == ModelVersion.version).where(*conditions)).one()
     counts = {}
@@ -208,6 +218,7 @@ def statistics(args):
             "device_count": int(row[3] or 0), "cloud_count": int(row[4] or 0),
             "uncertain_count": scope_counts.get('uncertain', 0), "recognition_status_counts": scope_counts,
             "outside_scope_count": int(row[5] or 0),
+            "other_count": int(row[5] or 0),
             "latency_ms": {"average": float(row[6]) if row[6] is not None else None, "min": row[7], "max": row[8]},
             "categories": categories, "daily_counts": daily, "models": models, "filters": filters,
             "generated_at": utc_text(datetime.now(timezone.utc)), "timezone": "UTC"}
