@@ -29,7 +29,7 @@ class RecordMigrationTest {
             db.version = 1
         }
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3).build()
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4).build()
         try {
             val record = db.recordDao().observeAll().first().single()
             assertEquals("device", record.inferenceSource)
@@ -38,6 +38,8 @@ class RecordMigrationTest {
             assertEquals(2, record.revision)
             assertTrue(record.uploaded)
             assertTrue(record.correctionPending)
+            assertFalse(record.photoRequested)
+            assertFalse(record.photoUploaded)
             assertNull(record.scopeDecisionJson)
             db.recordDao().insert(record.copy(recordId = "cloud-fixture", inferenceSource = "cloud"))
             assertEquals("cloud", db.recordDao().observeAll().first().first { it.recordId == "cloud-fixture" }.inferenceSource)

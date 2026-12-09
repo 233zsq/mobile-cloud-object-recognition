@@ -1,5 +1,9 @@
 package com.mobilecloud.recognition.ui.records
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +74,7 @@ import kotlinx.coroutines.withContext
  * 记录页：本地识别记录列表、同步状态展示与手动补传（F03/F04，T07）。
  */
 @Composable
-fun RecordsScreen(viewModel: RecordsViewModel = viewModel()) {
+fun RecordsScreen(viewModel: RecordsViewModel = viewModel(), onConnection: () -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -86,6 +90,7 @@ fun RecordsScreen(viewModel: RecordsViewModel = viewModel()) {
     // 清空全部：批量破坏性操作，单独确认
     var showClearAll by remember { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
+    var selectedId by remember { mutableStateOf<String?>(null) }
     val selection = state.selection
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background, snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
@@ -162,13 +167,18 @@ fun RecordsScreen(viewModel: RecordsViewModel = viewModel()) {
             } else {
                 LazyColumn(modifier = Modifier.weight(1f)) {
                     items(selection.records, key = { it.recordId }) { record ->
-                        RecordCard(record, onDelete = { pendingDelete = record })
+                        RecordCard(record, onOpen = { selectedId = record.recordId }, onDelete = { pendingDelete = record })
                     }
                 }
             }
         }
     }
 
+    selection.records.firstOrNull { it.recordId == selectedId }?.let { record ->
+        RecordDetails(record, onClose = { selectedId = null },
+            onCorrect = { viewModel.correct(record, it) }, onShare = { viewModel.sharePhoto(record) },
+            onRetry = viewModel::syncNow, onConnection = { selectedId = null; onConnection() })
+    }
     pendingDelete?.let { record ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -178,6 +188,7 @@ fun RecordsScreen(viewModel: RecordsViewModel = viewModel()) {
                     RecordDeletionText.confirm(
                         pendingSync = record.pendingSync,
                         corrected = record.correctedLabel != null,
+                        uploaded = record.uploaded,
                     ),
                 )
             },
@@ -204,6 +215,7 @@ fun RecordsScreen(viewModel: RecordsViewModel = viewModel()) {
                     RecordDeletionText.clearConfirm(
                         total = selection.allCount,
                         pending = selection.allPendingCount,
+                        uploaded = selection.allUploadedCount,
                     ),
                 )
             },
@@ -259,12 +271,13 @@ private fun RecordMetric(label: String, count: Int) {
 }
 
 @Composable
-private fun RecordCard(record: RecordEntity, onDelete: () -> Unit) {
+private fun RecordCard(record: RecordEntity, onOpen: () -> Unit, onDelete: () -> Unit) {
     val catalog = AppGraph.categoryCatalog
     val currentName = catalog.displayNameForLabel(record.displayLabel)
     val originalName = catalog.displayNameForLabel(record.predictedLabel)
 
     Card(
+        onClick = onOpen,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -328,6 +341,52 @@ private fun RecordCard(record: RecordEntity, onDelete: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RecordDetails(record: RecordEntity, onClose: () -> Unit, onCorrect: (Int?) -> Unit,
+    onShare: () -> Unit, onRetry: () -> Unit, onConnection: () -> Unit) {
+    val catalog = AppGraph.categoryCatalog
+    val clipboard = LocalClipboardManager.current
+    var choosing by remember(record.recordId) { mutableStateOf(false) }
+    var sharing by remember(record.recordId) { mutableStateOf(false) }
+    AlertDialog(onDismissRequest = onClose, title = { Text("记录详情") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            RecordThumbnail(record.photoPath)
+            Text("原预测 · " + catalog.displayNameForLabel(record.predictedLabel))
+            Text("人工反馈 · " + (record.correctedLabel?.let(catalog::displayNameForLabel) ?: "尚未修正"))
+            Text("修订 ${record.revision} · ${record.modelVersion}")
+            Text(record.recordId, style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { clipboard.setText(AnnotatedString(record.recordId)) }) { Text("复制完整编号") }
+            TextButton(onClick = { choosing = !choosing }) { Text("修正类别") }
+            if (choosing) {
+                catalog.categories.chunked(3).forEach { group ->
+                    Row { group.forEach { item -> TextButton(onClick = { choosing = false; onCorrect(item.id) }) { Text(item.displayName) } } }
+                }
+                TextButton(onClick = { choosing = false; onCorrect(null) }) { Text("标记为十类范围外") }
+            }
+            when {
+                record.photoUploaded -> Text("配图已上传，可在组内网页查看")
+                record.photoRequested -> Text("配图待上传")
+                record.photoPath != null -> TextButton(onClick = { sharing = true }) { Text("上传本条照片供组内网页查看") }
+                else -> Text("这条记录没有本机照片")
+            }
+            record.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (record.pendingSync) {
+                TextButton(onClick = onRetry) { Text("重试同步待传记录") }
+                TextButton(onClick = onConnection) { Text("检查云端连接") }
+            }
+        }
+    }, confirmButton = { TextButton(onClick = onClose) { Text("关闭") } })
+    if (sharing) {
+        AlertDialog(
+            onDismissRequest = { sharing = false },
+            title = { Text("分享这张照片？") },
+            text = { Text("同步后，持有访问口令的组员可查看照片。已上传的副本在删除本机记录后仍会保留。") },
+            confirmButton = { TextButton(onClick = { sharing = false; onShare() }) { Text("确认上传") } },
+            dismissButton = { TextButton(onClick = { sharing = false }) { Text("取消") } },
+        )
     }
 }
 

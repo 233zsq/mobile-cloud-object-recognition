@@ -78,6 +78,8 @@ class SettingsViewModel : ViewModel() {
             val result = try {
                 val health = AppGraph.apiClient.api.health()
                 "连接成功：HTTP ${health.status ?: "ok"}，模型已加载=${health.modelLoaded}"
+            } catch (e: javax.net.ssl.SSLException) {
+                "安全连接校验失败，请核对服务地址、证书和手机时间。"
             } catch (e: Exception) {
                 "连接失败：${e.message ?: e.javaClass.simpleName}（确认服务地址、手机与服务器网络互通）"
             }

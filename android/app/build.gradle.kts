@@ -17,8 +17,8 @@ android {
         applicationId = "com.mobilecloud.recognition"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.2"
+        versionCode = 6
+        versionName = "1.3-dev"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -27,6 +27,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (providers.gradleProperty("sideBySideTest").orNull == "true") {
+                applicationIdSuffix = ".preview"
+                resValue("string", "app_name", "校园物品识别预览版")
+            }
+        }
         release {
             optimization {
                 enable = false
@@ -39,6 +45,7 @@ android {
     }
     buildFeatures {
         compose = true
+        resValues = true
     }
 }
 

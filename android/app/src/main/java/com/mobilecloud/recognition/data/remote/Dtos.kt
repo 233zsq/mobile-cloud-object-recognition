@@ -46,9 +46,10 @@ data class CloudScopeDecision(
 
 @Serializable
 data class CorrectionRequest(
-    @SerialName("corrected_id") val correctedId: Int,
+    @SerialName("corrected_id") val correctedId: Int?,
     @SerialName("revision") val revision: Int,
     @SerialName("corrected_at") val correctedAt: String,
+    @SerialName("outside_scope") val outsideScope: Boolean? = null,
 )
 
 @Serializable

@@ -44,6 +44,23 @@ class RecordsViewModel(private val savedStateHandle: SavedStateHandle) : ViewMod
         savedStateHandle["model_version"] = version
     }
 
+    fun correct(record: RecordEntity, categoryId: Int?) {
+        val label = if (categoryId == null) com.mobilecloud.recognition.data.CategoryCatalog.OUTSIDE_LABEL
+            else AppGraph.categoryCatalog.categories.single { it.id == categoryId }.labelKey
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            AppGraph.recordDao.applyCorrection(record.recordId, categoryId, label, now, now)
+            AppGraph.syncScheduler.requestSync()
+        }
+    }
+
+    fun sharePhoto(record: RecordEntity) {
+        viewModelScope.launch {
+            AppGraph.recordDao.requestPhoto(record.recordId)
+            AppGraph.syncScheduler.requestSync()
+        }
+    }
+
     /** 手动立即同步：直接调用上传器以获得即时反馈；后台 Worker 补传仍由调度器负责（F04/T07） */
     fun syncNow() {
         if (syncing.value) return

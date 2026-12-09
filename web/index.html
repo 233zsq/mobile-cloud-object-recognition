@@ -26,6 +26,7 @@
       <label>模型版本<select id="model"><option value="">全部模型</option></select></label>
       <label>类别<select id="category"><option value="">全部类别</option></select></label>
       <label>识别来源<select id="source"><option value="">全部来源</option><option value="device">手机离线</option><option value="cloud">云端识别</option></select></label>
+      <label>记录编号<input id="record-id" placeholder="前 8 位或完整编号" maxlength="36"></label>
       <label>识别状态<select id="recognition-status"><option value="">全部状态</option><option value="accepted">规则通过</option><option value="uncertain">不确定</option><option value="unavailable">规则未就绪</option><option value="unreported">旧记录未标记</option></select></label>
       <label>类别统计口径<select id="basis"><option value="predicted">原始预测</option><option value="effective">修正后（未修正沿用原预测）</option></select></label>
       <button id="apply" disabled>应用筛选</button><button id="reset" class="secondary" disabled>重置</button>
@@ -41,8 +42,9 @@
       <section class="panel"><div class="section-title"><h2>类别分布</h2><span id="basis-label" class="muted">原始预测</span></div><div id="category-chart" class="chart empty">连接后展示类别数量</div><p class="hint">不同类别版本分别列示。修正比例不代表模型准确率。</p></section>
       <section class="panel"><div class="section-title"><h2>每日采集数量</h2><span class="muted">按 UTC 日期</span></div><div id="daily-chart" class="chart empty">连接后展示采集趋势</div></section>
     </div>
-    <section id="records" class="panel records"><div class="section-title"><h2>02 / 最近观察</h2><span id="page-info" class="muted">—</span></div><div class="table-scroll"><table><thead><tr><th>采集时间</th><th>原预测</th><th>人工修正</th><th>置信度</th><th>耗时</th><th>来源 / 模型</th><th>记录编号</th></tr></thead><tbody id="record-rows"><tr><td colspan="7" class="empty">连接后展示记录</td></tr></tbody></table></div><div class="pagination"><button id="previous" class="secondary" disabled>上一页</button><button id="next" class="secondary" disabled>下一页</button></div></section>
-    <footer>仅统计已入库的采集记录。同图推理对比不重复计数，页面不展示原始照片。<br><a class="icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026070624号</a></footer>
+    <section id="records" class="panel records"><div class="section-title"><h2>02 / 最近观察</h2><span id="page-info" class="muted">—</span></div><div class="table-scroll"><table><thead><tr><th>采集时间</th><th>原预测</th><th>人工修正</th><th>置信度</th><th>耗时</th><th>来源 / 模型</th><th>记录编号</th><th>配图</th></tr></thead><tbody id="record-rows"><tr><td colspan="8" class="empty">连接后展示记录</td></tr></tbody></table></div><div class="pagination"><button id="previous" class="secondary" disabled>上一页</button><button id="next" class="secondary" disabled>下一页</button></div></section>
+    <dialog id="photo-dialog" aria-labelledby="photo-title"><h2 id="photo-title">记录配图</h2><p id="photo-status" role="status"></p><img id="record-photo" alt="这条识别记录的照片" hidden><form method="dialog"><button>关闭</button></form></dialog>
+    <footer>仅统计已入库的采集记录。同图推理对比不重复计数，点击有配图的记录可查看用户分享的照片。<br><a class="icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026070624号</a></footer>
   </main>
   </div>
 </body>

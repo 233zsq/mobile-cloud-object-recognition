@@ -9,6 +9,7 @@ data class RecordSelection(
     val modelVersion: String?,
     val allCount: Int,
     val allPendingCount: Int,
+    val allUploadedCount: Int,
 ) {
     val count: Int get() = records.size
     val pendingCount: Int get() = records.count { it.pendingSync }
@@ -23,4 +24,5 @@ fun selectRecords(records: List<RecordEntity>, modelVersion: String?): RecordSel
         modelVersion = modelVersion,
         allCount = records.size,
         allPendingCount = records.count { it.pendingSync },
+        allUploadedCount = records.count { it.uploaded },
     )

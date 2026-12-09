@@ -38,9 +38,11 @@ data class RecordEntity(
     /** 最近一次同步失败的说明，展示用 */
     val lastError: String? = null,
     val updatedAt: Long,
+    @ColumnInfo(defaultValue = "0") val photoRequested: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val photoUploaded: Boolean = false,
 ) {
     val pendingSync: Boolean
-        get() = !uploaded || correctionPending
+        get() = !uploaded || correctionPending || (photoRequested && !photoUploaded)
 
     /** 界面展示用的当前类别标签：人工纠错优先，原预测兜底 */
     val displayLabel: String

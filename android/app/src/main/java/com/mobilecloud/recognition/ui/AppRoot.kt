@@ -89,7 +89,12 @@ fun AppRoot() {
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             composable(CAPTURE.route) { CaptureScreen(catalog = AppGraph.categoryCatalog) }
-            composable(RECORDS.route) { RecordsScreen() }
+            composable(RECORDS.route) {
+                RecordsScreen(onConnection = {
+                    navController.navigate(SETTINGS.route)
+                    navController.navigate("settings/${SettingsPage.CONNECTION.path}")
+                })
+            }
             composable(SETTINGS.route) {
                 SettingsScreen(onOpenPage = { page -> navController.navigate("settings/${page.path}") })
             }

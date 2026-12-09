@@ -31,7 +31,19 @@ def render_mysql_schema():
     for table in db.metadata.sorted_tables:
         if table.name == 'inference_decision':
             continue  # Added by migration 002; keep the original 001 snapshot immutable.
-        lines.append(str(CreateTable(table).compile(dialect=dialect)).strip() + ";")
+        statement = CreateTable(table)
+        if table.name == "inference_record":
+            # The CLI exports the immutable 001 baseline. Migration 003 adds these
+            # columns and replaces the original correction-state constraint.
+            statement.columns = [item for item in statement.columns
+                                 if item.element.name not in {"outside_scope", "photo_sha256"}]
+        ddl = str(statement.compile(dialect=dialect)).strip()
+        if table.name == "inference_record":
+            ddl = re.sub(r"CONSTRAINT ck_record_feedback_state CHECK [^\n]+",
+                         "CONSTRAINT ck_record_correction_state CHECK "
+                         "((corrected_id IS NULL AND corrected_at IS NULL AND revision = 0) OR "
+                         "(corrected_id IS NOT NULL AND corrected_at IS NOT NULL AND revision > 0))", ddl)
+        lines.append(ddl + ";")
         for index in sorted(table.indexes, key=lambda item: item.name):
             lines.append(str(CreateIndex(index).compile(dialect=dialect)).strip() + ";")
     return "\n".join(line.rstrip() for line in "\n\n".join(lines).splitlines()) + "\n"

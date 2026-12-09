@@ -38,24 +38,31 @@ export function createDashboardView(state) {
     text("latency", stats.latency_ms.average === null ? "—" : `${number(stats.latency_ms.average)} ms`);
     text("latency-range", stats.latency_ms.min === null ? "预处理＋推理，不含网络" : `最小 ${number(stats.latency_ms.min)} / 最大 ${number(stats.latency_ms.max)} ms`);
     const effective = state.filters.get("category_basis") === "effective";
-    text("basis-label", effective ? "修正后（未修正沿用原预测）" : "原始预测");
+    text("basis-label", (effective ? "修正后" : "原始预测") + " · 人工标记范围外 " + number(stats.outside_scope_count || 0) + " 条");
     bars("category-chart", stats.categories.filter(c => c[effective ? "effective_count" : "predicted_count"] > 0).map(c => ({name: c.display_name, detail: c.category_version, count: c[effective ? "effective_count" : "predicted_count"]})));
     bars("daily-chart", stats.daily_counts.map(d => ({name: d.date, count: d.count})));
     const tbody = el("record-rows"); tbody.replaceChildren();
     for (const record of records.records) {
       const tr = node("tr");
       tr.append(node("td", date(record.captured_at)), node("td", label(record.category_version, record.predicted_id)));
-      const correction = node("td", record.corrected_id === null ? "未修正" : label(record.category_version, record.corrected_id));
-      if (record.corrected_id !== null) correction.append(node("small", `修订 ${record.revision}`));
+      const correction = node("td", record.outside_scope ? "人工标记范围外" : record.corrected_id === null ? "未修正" : label(record.category_version, record.corrected_id));
+      if (record.revision > 0) correction.append(node("small", `修订 ${record.revision}`));
       tr.append(correction, node("td", `${number(record.confidence * 100)}%`), node("td", `${number(record.latency_ms)} ms`));
       const source = node("td", record.inference_source === "device" ? "手机离线" : "云端识别");
       const scope = record.scope_decision;
       const states = {accepted: '规则通过', uncertain: '不确定', unavailable: '规则未就绪'};
       source.append(node('small', scope ? `${states[scope.status] || '未标记'}${scope.manual_confirmed ? ' · 已人工确认' : ''}` : '旧记录未标记'));
       source.append(node("small", record.model_version)); tr.append(source);
-      const uuid = node("td", record.record_id, "record-id"); uuid.title = record.record_id; tr.append(uuid); tbody.append(tr);
+      const uuid = node("td", record.record_id, "record-id"); uuid.title = record.record_id; tr.append(uuid);
+      const photo = node("td", record.has_photo ? "" : "无配图");
+      if (record.has_photo) {
+        const button = node("button", "查看图片", "secondary");
+        button.dataset.photo = record.record_id;
+        photo.append(button);
+      }
+      tr.append(photo); tbody.append(tr);
     }
-    if (!records.records.length) { const td = node("td", "所选范围暂无记录", "empty"); td.colSpan = 7; const tr = node("tr"); tr.append(td); tbody.append(tr); }
+    if (!records.records.length) { const td = node("td", "所选范围暂无记录", "empty"); td.colSpan = 8; const tr = node("tr"); tr.append(td); tbody.append(tr); }
     text("page-info", `共 ${number(records.total)} 条 · 第 ${records.page + 1} / ${Math.max(1, records.pages)} 页`);
     el("previous").disabled = state.page <= 0; el("next").disabled = state.page + 1 >= state.pages;
     text("health", health.model_loaded ? `服务正常 · ${health.model_version}` : "服务正常 · 推理模型暂不可用");

@@ -1,0 +1,149 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "f1f9f48b5b6fb5c120cf5bc6d7e10cf0",
+    "entities": [
+      {
+        "tableName": "records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`recordId` TEXT NOT NULL, `clientId` TEXT NOT NULL, `modelVersion` TEXT NOT NULL, `inferenceSource` TEXT NOT NULL DEFAULT 'device', `predictedIndex` INTEGER NOT NULL, `predictedLabel` TEXT NOT NULL, `confidence` REAL NOT NULL, `latencyMs` INTEGER NOT NULL, `capturedAt` INTEGER NOT NULL, `photoPath` TEXT, `scopeDecisionJson` TEXT DEFAULT NULL, `correctedIndex` INTEGER, `correctedLabel` TEXT, `revision` INTEGER NOT NULL, `correctedAt` INTEGER, `uploaded` INTEGER NOT NULL, `correctionPending` INTEGER NOT NULL, `lastError` TEXT, `updatedAt` INTEGER NOT NULL, `photoRequested` INTEGER NOT NULL DEFAULT 0, `photoUploaded` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`recordId`))",
+        "fields": [
+          {
+            "fieldPath": "recordId",
+            "columnName": "recordId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clientId",
+            "columnName": "clientId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modelVersion",
+            "columnName": "modelVersion",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inferenceSource",
+            "columnName": "inferenceSource",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'device'"
+          },
+          {
+            "fieldPath": "predictedIndex",
+            "columnName": "predictedIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "predictedLabel",
+            "columnName": "predictedLabel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confidence",
+            "columnName": "confidence",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latencyMs",
+            "columnName": "latencyMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "capturedAt",
+            "columnName": "capturedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "photoPath",
+            "columnName": "photoPath",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "scopeDecisionJson",
+            "columnName": "scopeDecisionJson",
+            "affinity": "TEXT",
+            "defaultValue": "NULL"
+          },
+          {
+            "fieldPath": "correctedIndex",
+            "columnName": "correctedIndex",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "correctedLabel",
+            "columnName": "correctedLabel",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "correctedAt",
+            "columnName": "correctedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "uploaded",
+            "columnName": "uploaded",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "correctionPending",
+            "columnName": "correctionPending",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastError",
+            "columnName": "lastError",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "photoRequested",
+            "columnName": "photoRequested",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "photoUploaded",
+            "columnName": "photoUploaded",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "recordId"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f1f9f48b5b6fb5c120cf5bc6d7e10cf0')"
+    ]
+  }
+}
