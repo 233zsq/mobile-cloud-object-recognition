@@ -36,9 +36,10 @@ class CategoryCatalog(val file: CategoryFile) {
         categories.associateBy { it.labelKey }
 
     fun displayNameForLabel(label: String): String =
-        byLabelKey[label]?.displayName ?: label
+        if (label == OUTSIDE_LABEL) "十类范围外" else byLabelKey[label]?.displayName ?: label
 
     companion object {
+        const val OUTSIDE_LABEL = "outside_scope"
         const val DRAFT_JSON = """{
   "schema_version": 1,
   "status": "draft",

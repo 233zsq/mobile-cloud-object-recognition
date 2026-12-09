@@ -113,6 +113,7 @@ backups/
 
 # Android debug-only consistency check examples (delivery artifacts; copy from ml release locally)
 /android/app/src/debug/assets/models/examples/**
+/android/app/src/debug/assets/models/*/examples/**
 /android/app/src/androidTest/assets/models/**
 /android/app/src/androidTest/assets/open-set-diagnostic/**
 

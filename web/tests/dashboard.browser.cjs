@@ -30,8 +30,10 @@ async function pageFixture(t) {
     } else if (url.pathname === '/api/records') {
       const current = Number(url.searchParams.get('page') || 0);
       await route.fulfill({ json: { page: current, pages: 2, total: 40, records: [{ record_id: 'local-page-' + current,
-        category_version: categories.category_version, predicted_id: current, corrected_id: null, captured_at: '2026-10-13T12:00:00Z',
+        has_photo: current === 0, category_version: categories.category_version, predicted_id: current, corrected_id: null, captured_at: '2026-10-13T12:00:00Z',
         confidence: .95, latency_ms: 32, inference_source: 'cloud', model_version: 'campus-evolve-v3', scope_decision: { status: 'accepted' } }] } });
+    } else if (url.pathname === '/api/records/local-page-0/photo') {
+      await route.fulfill({ contentType: 'image/png', body: fs.readFileSync(path.join(__dirname, '../assets/images/favicon.png')) });
     } else if (url.pathname === '/api/health') {
       await route.fulfill({ json: { model_loaded: true, model_version: 'campus-evolve-v3' } });
     } else await route.fulfill({ status: 404, json: {} });
@@ -50,6 +52,7 @@ test('dashboard native modules connect, paginate and apply versioned filters', a
   await page.locator('#next').click();
   await page.waitForFunction(() => document.querySelector('#record-rows').textContent.includes('local-page-1'));
   await page.locator('details summary').click();
+  await page.locator('#record-id').fill('DEADBEEF');
   await page.locator('#model').selectOption('campus-evolve-v3');
   await page.locator('#category').selectOption(categories.category_version + ':5');
   await page.locator('#basis').selectOption('effective');
@@ -58,6 +61,7 @@ test('dashboard native modules connect, paginate and apply versioned filters', a
   const query = requests.filter(item => item.url.pathname === '/api/records').at(-1).url.searchParams;
   assert.equal(query.get('category_version'), categories.category_version); assert.equal(query.get('category_id'), '5');
   assert.equal(query.get('category_basis'), 'effective'); assert.equal(query.get('recognition_status'), 'uncertain');
+  assert.equal(query.get('record_id'), 'DEADBEEF');
   assert.equal(query.get('page'), '0'); assert.equal(query.get('page_size'), '20');
   assert.ok(requests.every(item => item.auth === 'Bearer local-dashboard-test'));
   assert.equal(await page.evaluate(() => localStorage.length), 0);
@@ -82,4 +86,13 @@ test('disconnect ignores in-flight responses and clears credentials and visible 
   assert.equal(await page.locator('#record-rows').textContent(), '');
   assert.equal(await page.locator('#health').textContent(), '已断开');
   assert.deepEqual(errors, []);
+});
+
+test('an attached image opens with authentication and closing releases the preview', async t => {
+  const { page, requests } = await pageFixture(t);
+  await page.getByRole('button', { name: '查看图片' }).click();
+  await page.waitForFunction(() => document.querySelector('#record-photo').naturalWidth > 0);
+  assert.ok(requests.some(r => r.url.pathname.endsWith('/photo') && r.auth === 'Bearer local-dashboard-test'));
+  await page.getByRole('button', { name: '关闭' }).click();
+  await page.waitForFunction(() => !document.querySelector('#record-photo').hasAttribute('src'));
 });

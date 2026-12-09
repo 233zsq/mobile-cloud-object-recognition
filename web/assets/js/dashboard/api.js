@@ -1,5 +1,5 @@
 export function createDashboardApi(getToken, fetchImpl = globalThis.fetch) {
-  async function api(path, params) {
+  async function api(path, params, photo = false) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
@@ -11,7 +11,7 @@ export function createDashboardApi(getToken, fetchImpl = globalThis.fetch) {
         const body = await response.json().catch(() => null);
         throw new Error(body?.error?.message || `请求失败（HTTP ${response.status}）`);
       }
-      return await response.json();
+      return photo ? await response.blob() : await response.json();
     } finally { clearTimeout(timeout); }
   }
   return api;

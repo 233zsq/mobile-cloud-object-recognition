@@ -63,6 +63,9 @@ def load_config(env_file: str | Path | None = None) -> dict:
         "DB_NAME": values.get("DB_NAME", "object_recognition"),
         "DB_USER": values.get("DB_USER", "object_recognition"),
         "DB_PASSWORD": values.get("DB_PASSWORD", ""),
+        **{key: values.get(key, "") for key in (
+            "R2_ACCOUNT_ID", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"
+        )},
         "API_TOKEN": values.get("API_TOKEN", ""),
         "MODEL_DIR": model_dir,
         "INFERENCE_SOCKET": inference_socket,

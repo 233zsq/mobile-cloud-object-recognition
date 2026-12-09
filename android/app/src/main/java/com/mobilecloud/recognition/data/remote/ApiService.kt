@@ -38,6 +38,9 @@ interface ApiService {
         @Body body: CorrectionRequest,
     ): retrofit2.Response<Unit>
 
+    @retrofit2.http.PUT("api/records/{id}/photo")
+    suspend fun attachPhoto(@Path("id") recordId: String, @Body image: RequestBody): retrofit2.Response<Unit>
+
     /** 部署检查使用；设置页「测试连接」调用 */
     @GET("api/health")
     suspend fun health(@Query("client") client: String = "android"): HealthResponse

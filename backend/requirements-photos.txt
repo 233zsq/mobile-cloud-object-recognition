@@ -1,0 +1,3 @@
+# Optional server dependencies for private R2 record photos
+boto3>=1.36,<2
+Pillow>=11.3,<14

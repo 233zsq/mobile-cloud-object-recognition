@@ -11,7 +11,7 @@ dashboard = Blueprint("dashboard", __name__)
 
 @dashboard.after_request
 def headers(response):
-    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     response.headers["Cache-Control"] = "no-cache"
     return response
 

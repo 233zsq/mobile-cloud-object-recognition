@@ -21,7 +21,7 @@ interface RecordDao {
     @Query("SELECT COUNT(*) FROM records")
     fun observeTotal(): Flow<Int>
 
-    @Query("SELECT COUNT(*) FROM records WHERE uploaded = 0 OR correctionPending = 1")
+    @Query("SELECT COUNT(*) FROM records WHERE uploaded = 0 OR correctionPending = 1 OR (photoRequested = 1 AND photoUploaded = 0)")
     fun observePendingCount(): Flow<Int>
 
     @Query("SELECT * FROM records WHERE uploaded = 0 ORDER BY capturedAt ASC")
@@ -50,11 +50,20 @@ interface RecordDao {
     )
     suspend fun applyCorrection(
         recordId: String,
-        correctedIndex: Int,
+        correctedIndex: Int?,
         correctedLabel: String,
         correctedAt: Long,
         now: Long,
     )
+
+    @Query("UPDATE records SET photoRequested = 1 WHERE recordId = :recordId AND photoPath IS NOT NULL")
+    suspend fun requestPhoto(recordId: String)
+
+    @Query("SELECT * FROM records WHERE uploaded = 1 AND photoRequested = 1 AND photoUploaded = 0")
+    suspend fun pendingPhotos(): List<RecordEntity>
+
+    @Query("UPDATE records SET photoUploaded = 1, lastError = CASE WHEN correctionPending = 0 THEN NULL ELSE lastError END WHERE recordId = :recordId")
+    suspend fun markPhotoUploaded(recordId: String)
 
     /** 本地删除单条记录（仅本机；云端无删除接口，已入库记录在服务端保留） */
     @Query("DELETE FROM records WHERE recordId = :recordId")
@@ -67,7 +76,7 @@ interface RecordDao {
     @Query("SELECT COUNT(*) FROM records")
     suspend fun count(): Int
 
-    @Query("SELECT COUNT(*) FROM records WHERE uploaded = 0 OR correctionPending = 1")
+    @Query("SELECT COUNT(*) FROM records WHERE uploaded = 0 OR correctionPending = 1 OR (photoRequested = 1 AND photoUploaded = 0)")
     suspend fun pendingCount(): Int
 
     /** 清空全部本地记录（仅本机；云端已入库数据保留） */

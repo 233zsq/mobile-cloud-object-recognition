@@ -7,6 +7,36 @@ export function startDashboard() {
   const state = createDashboardState();
   const view = createDashboardView(state);
   const api = createDashboardApi(() => state.token);
+  const dialog = view.el("photo-dialog");
+  let photoGeneration = 0;
+  let objectUrl;
+  function clearPhoto() {
+    photoGeneration++;
+    view.el("record-photo").hidden = true;
+    view.el("record-photo").removeAttribute("src");
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = null;
+  }
+  dialog.addEventListener("close", clearPhoto);
+  view.el("record-rows").addEventListener("click", async event => {
+    const id = event.target.closest("button[data-photo]")?.dataset.photo;
+    if (!id || !state.connected) return;
+    clearPhoto();
+    const generation = photoGeneration;
+    view.el("photo-title").textContent = "记录配图 · " + id.slice(0, 8);
+    view.el("photo-status").textContent = "正在读取…";
+    dialog.showModal();
+    try {
+      const blob = await api("records/" + encodeURIComponent(id) + "/photo", null, true);
+      if (generation !== photoGeneration || !dialog.open) return;
+      objectUrl = URL.createObjectURL(blob);
+      view.el("record-photo").src = objectUrl;
+      view.el("record-photo").hidden = false;
+      view.el("photo-status").textContent = "";
+    } catch (error) {
+      if (generation === photoGeneration) view.el("photo-status").textContent = "配图读取失败，请关闭后重试。";
+    }
+  });
   function schedule() {
     clearTimeout(state.timer);
     if (state.connected && view.el("auto-refresh").checked) state.timer = setTimeout(refresh, 5000);
@@ -34,7 +64,7 @@ export function startDashboard() {
 
   function apply() {
     if (state.busy) return;
-    try { state.filters = buildFilters(Object.fromEntries(["start", "end", "model", "source", "recognition-status", "category", "basis"].map(key => [key, view.el(key).value]))); state.page = 0; refresh(); }
+    try { state.filters = buildFilters(Object.fromEntries(["record-id", "start", "end", "model", "source", "recognition-status", "category", "basis"].map(key => [key, view.el(key).value]))); state.page = 0; refresh(); }
     catch (error) { view.status(error.message, true); }
   }
 
@@ -51,13 +81,15 @@ export function startDashboard() {
       if (state.connected) apply();
     });
     view.el("disconnect").addEventListener("click", () => {
+      if (dialog.open) dialog.close();
+      clearPhoto();
       state.generation++; state.token = ""; state.connected = false; clearTimeout(state.timer);
       view.renderDisconnected();
     });
     view.el("model").addEventListener("change", view.populateCategories);
     view.el("apply").addEventListener("click", apply);
     view.el("reset").addEventListener("click", () => {
-      for (const id of ["start", "end", "model", "source", "recognition-status"]) view.el(id).value = "";
+      for (const id of ["record-id", "start", "end", "model", "source", "recognition-status"]) view.el(id).value = "";
       view.el("basis").value = "predicted"; view.populateCategories(); apply();
     });
     view.el("refresh").addEventListener("click", refresh);

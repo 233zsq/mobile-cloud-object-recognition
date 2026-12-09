@@ -25,6 +25,15 @@ class RecordDeletionTextTest {
     }
 
     @Test
+    fun `an uploaded record can still have a pending photo`() {
+        val text = RecordDeletionText.confirm(pendingSync = true, corrected = false, uploaded = true)
+        assertTrue(text, text.contains("云端数据仍然保留"))
+        assertTrue(text, text.contains("配图将从待传列表中移除"))
+        val bulk = RecordDeletionText.clearConfirm(total = 1, pending = 1, uploaded = 1)
+        assertTrue(bulk, bulk.contains("已同步到云端的 1 条记录在服务端仍然保留"))
+    }
+
+    @Test
     fun `corrected record mentions correction is removed too`() {
         val text = RecordDeletionText.confirm(pendingSync = false, corrected = true)
         assertTrue(text, text.contains("人工修正记录会一并删除"))

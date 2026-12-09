@@ -31,7 +31,8 @@ object RecordMapper {
     )
 
     fun toCorrectionRequest(entity: RecordEntity): CorrectionRequest = CorrectionRequest(
-        correctedId = entity.correctedIndex ?: -1,
+        correctedId = entity.correctedIndex,
+        outsideScope = true.takeIf { entity.correctedLabel == com.mobilecloud.recognition.data.CategoryCatalog.OUTSIDE_LABEL },
         revision = entity.revision,
         correctedAt = isoTime(entity.correctedAt ?: entity.updatedAt),
     )

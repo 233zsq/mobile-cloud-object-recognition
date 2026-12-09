@@ -3,6 +3,15 @@ package com.mobilecloud.recognition.sync
 import com.mobilecloud.recognition.data.local.RecordDao
 import com.mobilecloud.recognition.data.remote.ApiService
 import com.mobilecloud.recognition.data.remote.ServerErrorParser
+import com.mobilecloud.recognition.AppGraph
+import java.io.File
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.IOException
 import retrofit2.Response
 
@@ -46,10 +55,11 @@ class RecordUploader(
                     lastError = message
                 }
             } catch (e: IOException) {
-                val message = "网络不可用：${e.message ?: "连接失败"}"
+                val message = networkMessage(e)
                 dao.markError(record.recordId, message, clock())
                 failed++
                 lastError = message
+            } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
                 val message = "上报异常：${e.message ?: e.javaClass.simpleName}"
                 dao.markError(record.recordId, message, clock())
@@ -73,10 +83,11 @@ class RecordUploader(
                     lastError = message
                 }
             } catch (e: IOException) {
-                val message = "网络不可用：${e.message ?: "连接失败"}"
+                val message = networkMessage(e)
                 dao.markError(record.recordId, message, clock())
                 failed++
                 lastError = message
+            } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
                 val message = "纠错同步异常：${e.message ?: e.javaClass.simpleName}"
                 dao.markError(record.recordId, message, clock())
@@ -85,10 +96,36 @@ class RecordUploader(
             }
         }
 
+        for (record in dao.pendingPhotos()) {
+            val error = try {
+                withContext(Dispatchers.IO) {
+                    val file = record.photoPath?.let(::File)
+                    if (file == null || !file.isFile) return@withContext "本机照片已丢失，无法上传配图"
+                    val copy = AppGraph.photoStore.prepareCloudCopy(file)
+                    try {
+                        val response = api.attachPhoto(record.recordId, copy.asRequestBody("image/jpeg".toMediaType()))
+                        if (response.isSuccessful) null else describe(response) { "配图上传失败（HTTP $it）" }
+                    } finally { copy.delete() }
+                }
+            } catch (e: CancellationException) { throw e }
+              catch (e: IOException) { networkMessage(e) }
+              catch (e: Exception) { "配图上传失败，请核对照片后重试" }
+            if (error == null) dao.markPhotoUploaded(record.recordId)
+            else {
+                dao.markError(record.recordId, error, clock())
+                failed++
+                lastError = error
+            }
+        }
         return Summary(uploaded, corrections, failed, lastError)
     }
 
     companion object {
+        fun networkMessage(error: IOException): String = when (error) {
+            is SSLHandshakeException, is SSLPeerUnverifiedException -> "安全连接校验失败，请检查服务地址、证书和手机时间。记录已保存在本机。"
+            else -> "无法连接服务器，请检查网络和服务地址。记录已保存在本机。"
+        }
+
         fun correctionErrorMessage(httpCode: Int): String = when (httpCode) {
             409, 422 -> "纠错修订被拒绝（HTTP $httpCode）：服务端已有更新的修订号，旧请求不能覆盖"
             400 -> "纠错被拒：字段校验未通过（HTTP 400）"

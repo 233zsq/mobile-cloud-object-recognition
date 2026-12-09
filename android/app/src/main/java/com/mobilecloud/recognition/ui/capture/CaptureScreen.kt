@@ -152,7 +152,7 @@ fun CaptureScreen(catalog: CategoryCatalog, viewModel: CaptureViewModel = viewMo
                     OutlinedButton(onClick = launchImport, enabled = enabled) { Text("导入图片识别") }
                 }
             }
-            Text(if (state.mode == InferenceMode.CLOUD) "图片发送至组内服务器，仅用于本次识别。" else "照片留在本机，仅同步识别记录。",
+            Text(if (state.mode == InferenceMode.CLOUD) "图片发送至组内服务器，仅用于本次识别。" else "默认仅同步记录，可在记录详情中分享配图。",
                 Modifier.padding(horizontal = 24.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (state.capturing) Row(Modifier.padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -174,7 +174,7 @@ fun CaptureScreen(catalog: CategoryCatalog, viewModel: CaptureViewModel = viewMo
             }
             state.confirmation?.let { candidate ->
                 PhotoConfirmationCard(candidate, !state.capturing,
-                    { viewModel.confirmPhoto(candidate.prediction.index) }, { confirmationSheet = true }, viewModel::discardConfirmation)
+                    { viewModel.confirmPhoto(candidate.prediction.index) }, { confirmationSheet = true }, { viewModel.confirmPhoto(null) }, viewModel::discardConfirmation)
             }
             if (state.confirmation == null) state.lastResult?.let { ResultTicket(it, viewModel::startCorrection) }
         }
@@ -207,6 +207,7 @@ fun CaptureScreen(catalog: CategoryCatalog, viewModel: CaptureViewModel = viewMo
     if (state.showCorrectionSheet) ModalBottomSheet(onDismissRequest = viewModel::dismissCorrection) {
         Column(Modifier.padding(22.dp)) {
             Text("选择正确类别", style = MaterialTheme.typography.headlineSmall)
+            TextButton(onClick = { viewModel.applyCorrection(null, "十类范围外") }) { Text("标记为十类范围外") }
             Text("保留原预测，追加人工修正。", style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(12.dp))
             catalog.categories.chunked(3).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -274,7 +275,7 @@ internal fun LiveRecognitionOverlay(observation: LiveObservation?, active: Boole
 
 @Composable
 internal fun PhotoConfirmationCard(candidate: PhotoConfirmation, enabled: Boolean, onConfirm: () -> Unit,
-    onChoose: () -> Unit, onDiscard: () -> Unit) {
+    onChoose: () -> Unit, onOutside: () -> Unit, onDiscard: () -> Unit) {
     val thumbnail by produceState<android.graphics.Bitmap?>(null, candidate.photoPath) {
         value = withContext(Dispatchers.IO) {
             candidate.photoPath?.let { path -> runCatching {
@@ -300,6 +301,7 @@ internal fun PhotoConfirmationCard(candidate: PhotoConfirmation, enabled: Boolea
             Button(onClick = onConfirm, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("confirm-photo")) {
                 Text("确认是${candidate.displayName}，保存记录")
             }
+            TextButton(onClick = onOutside, enabled = enabled) { Text("标记为十类范围外并保存") }
             OutlinedButton(onClick = onChoose, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text("选择其他类别并保存") }
             TextButton(onClick = onDiscard, enabled = enabled, modifier = Modifier.testTag("discard-photo")) { Text("不保存，重新拍摄") }
         }
